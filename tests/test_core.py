@@ -1,0 +1,114 @@
+import asyncio
+import threading
+import time
+
+import pytest
+
+from halo_mqtt.core import Controller
+from halo_mqtt.driver import FakeDriver
+
+
+class BrokenApplyDriver(FakeDriver):
+    """Pretends the UI tap sequence failed: the app never changes."""
+
+    def apply(self, key, value):
+        raise RuntimeError("element not found")
+
+
+async def _run_briefly(controller, published, seconds=0.3):
+    async def publish(state):
+        published.append(dict(state))
+
+    task = asyncio.create_task(controller.run(publish))
+    await asyncio.sleep(seconds)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+def test_submit_validation():
+    c = Controller(FakeDriver(), poll_interval=60)
+    assert c.submit("pump_mode", "Auto") is True
+    assert c.submit("pump_mode", "Turbo") is False  # not an option
+    assert c.submit("ph", "7.0") is False  # read-only sensor
+    assert c.submit("nonsense", "x") is False  # unknown entity
+
+
+async def test_initial_poll_publishes_state():
+    published = []
+    await _run_briefly(Controller(FakeDriver(), poll_interval=60), published)
+    assert published and published[0]["pump_mode"] == "Auto"
+
+
+async def test_command_is_applied_and_read_back():
+    c = Controller(FakeDriver(), poll_interval=60)
+    published = []
+    assert c.submit("pump_mode", "Off")
+    await _run_briefly(c, published)
+    assert published[-1]["pump_mode"] == "Off"
+
+
+async def test_failed_command_publishes_the_truth():
+    c = Controller(BrokenApplyDriver(), poll_interval=60)
+    published = []
+    assert c.submit("pump_mode", "Off")
+    await _run_briefly(c, published)
+    # The app never changed, so the published value must still be the old one.
+    assert published[-1]["pump_mode"] == "Auto"
+
+
+async def test_polls_on_interval_when_idle():
+    published = []
+    await _run_briefly(Controller(FakeDriver(), poll_interval=0.1), published, seconds=0.45)
+    assert len(published) >= 3
+
+
+class OverlapDetectingDriver(FakeDriver):
+    """Slow driver that records whether two calls were ever in flight at once."""
+
+    def __init__(self):
+        super().__init__()
+        self._guard = threading.Lock()
+        self._inside = 0
+        self.max_inside = 0
+
+    def _enter(self):
+        with self._guard:
+            self._inside += 1
+            self.max_inside = max(self.max_inside, self._inside)
+        time.sleep(0.3)
+        with self._guard:
+            self._inside -= 1
+
+    def read_state(self):
+        self._enter()
+        return super().read_state()
+
+    def apply(self, key, value):
+        self._enter()
+        super().apply(key, value)
+
+
+async def test_driver_calls_never_overlap_across_a_restart():
+    """The MQTT adapter cancels and restarts `run` when the broker reconnects.
+    A driver call already running in its thread can't be cancelled, so the
+    restarted run must wait for it: the Halo allows only one connection."""
+    driver = OverlapDetectingDriver()
+    c = Controller(driver, poll_interval=60)
+
+    async def publish(state):
+        pass
+
+    first = asyncio.create_task(c.run(publish))
+    await asyncio.sleep(0.1)  # first poll is now mid-call in its thread
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+
+    second = asyncio.create_task(c.run(publish))
+    await asyncio.sleep(0.9)
+    second.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await second
+
+    assert driver.max_inside == 1

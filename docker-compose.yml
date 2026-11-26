@@ -1,0 +1,18 @@
+# Runs on the Synology. The Android device (Raspberry Pi) is reached over
+# network ADB, so nothing needs to be plugged into the NAS.
+#
+# NOTE: the Appium server service below is a placeholder to be settled when the
+# Appium driver is written (UiAutomator2 driver, ADB access to the Pi).
+services:
+  halo-mqtt:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    # depends_on:
+    #   - appium
+
+  # appium:
+  #   image: appium/appium
+  #   restart: unless-stopped
+  #   ports:
+  #     - "4723:4723"

@@ -1,0 +1,30 @@
+from halo_mqtt.config import Settings
+from halo_mqtt.entities import BY_KEY, ENTITIES
+from halo_mqtt.mqtt_adapter import discovery_payload, discovery_topic
+
+S = Settings()
+
+
+def test_select_has_command_topic_and_options():
+    p = discovery_payload(S, BY_KEY["pump_mode"])
+    assert p["command_topic"] == "halo/pump_mode/set"
+    assert p["options"] == ["Off", "Auto", "On"]
+    assert p["state_topic"] == "halo/pump_mode/state"
+    assert p["availability_topic"] == "halo/status"
+
+
+def test_sensor_is_read_only():
+    p = discovery_payload(S, BY_KEY["orp"])
+    assert "command_topic" not in p
+    assert p["unit_of_measurement"] == "mV"
+
+
+def test_unique_ids_and_topics_do_not_collide():
+    assert len({discovery_payload(S, e)["unique_id"] for e in ENTITIES}) == len(ENTITIES)
+    assert len({discovery_topic(S, e) for e in ENTITIES}) == len(ENTITIES)
+
+
+def test_custom_prefixes_are_respected():
+    s = Settings(topic_prefix="pool", discovery_prefix="ha")
+    assert discovery_topic(s, BY_KEY["ph"]) == "ha/sensor/halo_ph/config"
+    assert discovery_payload(s, BY_KEY["ph"])["state_topic"] == "pool/ph/state"
