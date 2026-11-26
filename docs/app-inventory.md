@@ -4,8 +4,23 @@ What the app exposes to UI automation. Captured with Appium (UiAutomator2) on
 the Raspberry Pi, app **v1.5.5** (`au.com.fabtronics.halochlorgo`), chlorinator
 firmware **v2.7**.
 
-Status: **partial**. Captured read-only (navigation taps only, no setting
-changed). See [Not yet inventoried](#not-yet-inventoried).
+Status: **partial, by design**. Captured read-only (navigation taps only, no
+setting changed). Scope is the **Home** and **Lights** screens, the only ones the
+project will press buttons on. Settings and its sub-screens were looked at (the
+read-only ones) but are out of scope and the rest are deliberately left alone.
+See [Not yet inventoried](#not-yet-inventoried).
+
+Semantics confirmed by the owner:
+
+- **Orange = selected.** Checked against a known state (Spa, Auto, light Off):
+  pixel read-back agrees on all three.
+- **Off / Auto / On** (Home) is the **pump mode**: *Off* = no pumping; *Auto* =
+  the unit chooses pump speed and pool/spa; *On* = the user chooses pump speed
+  and pool/spa.
+- **Pool / Spa** is where the actuated valves point. It is only the user's to
+  change when the pump is On.
+- **Pump speed buttons appear only when the pump is On.** Not yet inventoried
+  (needs the pump set to On).
 
 Raw page-source XML and screenshots are kept locally in `inventory-raw/`
 (gitignored: they contain the device ID and pool details).
@@ -37,10 +52,11 @@ are **silver with a dark icon**. So read-back must either:
    average, orange label), or
 2. find another element or screen that states the mode in text. Not found yet.
 
-Orange meaning "selected" is inferred (the active bottom-nav tab is also orange),
-not confirmed against a known state. Calibrate it against a state you can
-verify at the chlorinator before trusting it. A command is only "done" when
-this read-back agrees.
+Measured on real screenshots: a selected button is 5-10% orange pixels with a
+dark fill (luminance ~66-70); an unselected one is exactly 0% orange with a
+silver fill (~155-170). `halo_mqtt/screens.py` uses "at least 2% orange" and
+returns nothing, rather than a guess, unless exactly one button qualifies. A
+command is only "done" when this read-back agrees.
 
 The bottom navigation is the exception: the active tab's label has
 `resource-id=...:id/navigation_bar_item_large_label_view` and its container is
@@ -155,10 +171,12 @@ that change what the chlorinator is doing.
 
 ## Not yet inventoried
 
-- `Firmware Update`, `Push Notifications`, `User`, `Date & Time` (left alone on
-  purpose; opening Firmware Update in particular might start something).
-- `Sanitise` and `Acid Dosing Off` sub-screens, and any confirmation dialogs.
-- The Lights colour picker.
+- **Pump speed buttons** (appear when the pump is On): their `content-desc`s,
+  options, and whether the layout shifts.
+- Any confirmation dialog after pressing a Home or Lights button.
+- The Lights colour picker (out of scope for now).
+- Out of scope, left alone on purpose: `Firmware Update`, `Push Notifications`,
+  `User`, `Date & Time`, and the `Sanitise` and `Acid Dosing Off` sub-screens.
 - Home while the cell is actually chlorinating: the status text, whether the
   "was" prefix goes away, and whether cell output %, salt level or temperature
   appear.
@@ -167,23 +185,18 @@ that change what the chlorinator is doing.
 - Behaviour on connection loss or when the phone/cloud holds the connection.
 - Whether a command shows a transient dialog, spinner or error.
 
-## What this means for the entities
+## Entities (implemented)
 
-Candidates, in rough order of confidence that they can be read reliably:
+See `halo_mqtt/entities.py` and `halo_mqtt/screens.py`.
 
 | Entity | Source | Read | Write |
 |---|---|---|---|
-| ORP | Home text `ORP [was] <n>` | text | no |
-| pH | Home text `PH [was] <n>` | text | no |
-| Status | Home large text | text | no |
-| ORP setpoint | Settings > Setpoints centre label | text | -/+ buttons, read back after each tap |
-| pH setpoint | same | text | same |
-| Stats (cell output, pump minutes, ...) | Settings > Stats | text | no |
-| Pool/Spa mode | Home buttons | pixels only | tap, verify by pixels |
-| Off/Auto/On | Home buttons | pixels only | tap, verify by pixels |
-| Light Off/Auto/On | Lights buttons | pixels only | tap, verify by pixels |
+| `pump_mode` Off/Auto/On | Home buttons | pixels | tap the button; skipped if already selected |
+| `pool_spa` Pool/Spa | Home buttons | pixels | only while `pump_mode` is On (refused otherwise) |
+| `light_mode` Off/Auto/On | Lights buttons | pixels | go to Lights, tap, return to Home |
+| `unit_status` | Home large text (`Standby` seen) | text | no |
+| `orp` (mV) | Home text `ORP [was] <n>` | text | no |
+| `ph` | Home text `PH [was] <n>` | text | no |
 
-The existing placeholder entities (`pump_mode`, `pump_speed`, `cell_output`) do
-not match this: there is no pump speed, and "Off/Auto/On" is not documented as
-pump mode (it may be the chlorinator output). That needs confirming at the
-device before naming entities.
+Not implemented: pump speed (not inventoried), the Lights colour, and anything
+on Settings screens.

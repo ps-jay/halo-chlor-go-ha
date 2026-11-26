@@ -1,8 +1,11 @@
 """The entities exposed to Home Assistant.
 
-PLACEHOLDERS: this list is a guess based on the values other people have read
-out of the Halo Chlor GO app (pump mode, speed, pH, ORP, cell output). The real
-list comes from inventorying the app's screens with Appium Inspector.
+Taken from the app inventory (docs/app-inventory.md): the Home screen's
+Off/Auto/On pump control, Pool/Spa valve selection and ORP/pH/status readouts,
+and the Lights screen's Off/Auto/On.
+
+Pump speed is not here yet: its buttons only appear when the pump is On and
+have not been inventoried.
 """
 
 from __future__ import annotations
@@ -17,6 +20,11 @@ class Entity:
     kind: str  # "sensor" or "select"
     options: tuple[str, ...] = ()  # for kind == "select"
     unit: str | None = None  # for kind == "sensor"
+    device_class: str | None = None
+    state_class: str | None = None
+    # A command is only run while these (key, value) pairs hold in the app's
+    # last read-back state; otherwise it is refused.
+    requires: tuple[tuple[str, str], ...] = ()
 
     @property
     def writable(self) -> bool:
@@ -24,11 +32,15 @@ class Entity:
 
 
 ENTITIES: tuple[Entity, ...] = (
+    # off: no pumping. auto: the unit chooses speed and pool/spa. on: the user does.
     Entity("pump_mode", "Pump mode", "select", options=("Off", "Auto", "On")),
-    Entity("pump_speed", "Pump speed", "select", options=("Low", "Medium", "High")),
-    Entity("ph", "pH", "sensor"),
-    Entity("orp", "ORP", "sensor", unit="mV"),
-    Entity("cell_output", "Cell output", "sensor", unit="%"),
+    # Which way the actuated valves point. The user only controls it when the pump is On.
+    Entity("pool_spa", "Pool/Spa", "select", options=("Pool", "Spa"), requires=(("pump_mode", "On"),)),
+    Entity("light_mode", "Light mode", "select", options=("Off", "Auto", "On")),
+    Entity("unit_status", "Status", "sensor"),
+    # The app shows "ORP was 654" in Standby: the last measured value, not a live one.
+    Entity("orp", "ORP", "sensor", unit="mV", state_class="measurement"),
+    Entity("ph", "pH", "sensor", device_class="ph", state_class="measurement"),
 )
 
 BY_KEY: dict[str, Entity] = {e.key: e for e in ENTITIES}

@@ -112,3 +112,34 @@ async def test_driver_calls_never_overlap_across_a_restart():
         await second
 
     assert driver.max_inside == 1
+
+
+class CountingDriver(FakeDriver):
+    def __init__(self):
+        super().__init__()
+        self.applied = []
+
+    def apply(self, key, value):
+        self.applied.append((key, value))
+        super().apply(key, value)
+
+
+async def test_command_refused_when_requirement_not_met():
+    driver = CountingDriver()  # starts with pump_mode=Auto
+    c = Controller(driver, poll_interval=60)
+    published = []
+    assert c.submit("pool_spa", "Pool")  # valid value, but needs pump_mode=On
+    await _run_briefly(c, published)
+    assert driver.applied == []  # never reached the app
+    assert published[-1]["pool_spa"] == "Spa"  # truth still published
+
+
+async def test_command_runs_once_requirement_is_met():
+    driver = CountingDriver()
+    c = Controller(driver, poll_interval=60)
+    published = []
+    assert c.submit("pump_mode", "On")
+    assert c.submit("pool_spa", "Pool")  # queued behind it, so sees pump_mode=On
+    await _run_briefly(c, published, seconds=0.5)
+    assert driver.applied == [("pump_mode", "On"), ("pool_spa", "Pool")]
+    assert published[-1]["pool_spa"] == "Pool"

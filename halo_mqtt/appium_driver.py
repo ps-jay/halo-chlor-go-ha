@@ -1,0 +1,176 @@
+"""Drive the Halo Chlor GO Android app through Appium (UiAutomator2).
+
+Synchronous and blocking; the Controller runs it in a worker thread, one call
+at a time (the chlorinator allows a single connection).
+
+Design rules:
+
+* Buttons are found by their `content-desc`, never by coordinates.
+* Every command sets an absolute value. If the button is already shown as
+  selected nothing is tapped, so a repeated command is harmless.
+* Nothing here assumes a tap worked. The Controller reads the state back after
+  every command and publishes what the app really shows.
+* On any error the Appium session is dropped and rebuilt on the next call, and
+  the error is raised for the Controller to log.
+
+Pump speed is not implemented: its buttons have not been inventoried.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+
+from appium import webdriver
+from appium.options.android import UiAutomator2Options
+from appium.webdriver.common.appiumby import AppiumBy
+
+from . import screens
+from .config import Settings
+from .screens import Screen
+
+log = logging.getLogger(__name__)
+
+APP_PACKAGE = "au.com.fabtronics.halochlorgo"
+
+
+class AppiumDriver:
+    def __init__(self, settings: Settings, *, settle: float = 1.5, screen_timeout: float = 45.0) -> None:
+        if settings.adb_address is None:
+            raise ValueError("ADB_ADDRESS is required for DRIVER=appium")
+        if "'" in settings.device_name:
+            raise ValueError("HALO_DEVICE_NAME must not contain a single quote")
+        self._s = settings
+        self._settle = settle  # seconds for the UI to settle after a tap
+        self._screen_timeout = screen_timeout
+        self._driver: webdriver.Remote | None = None
+
+    # -- HaloDriver interface -------------------------------------------------
+
+    def read_state(self) -> dict[str, str]:
+        try:
+            state = self._read_home()
+            # The light's state lives on its own tab; come back to Home after,
+            # so the next call starts from a known screen.
+            self._go(Screen.LIGHTS)
+            state.update(screens.read_lights(*self._snapshot()))
+            self._go(Screen.HOME)
+            return state
+        except Exception:
+            self._reset()
+            raise
+
+    def apply(self, key: str, value: str) -> None:
+        try:
+            if key == "pump_mode":
+                self._go(Screen.HOME)
+                self._press(key, screens.PUMP_BUTTONS, value, screens.read_home)
+            elif key == "pool_spa":
+                self._go(Screen.HOME)
+                # The Controller checks this too; check against the screen as well.
+                if screens.read_home(*self._snapshot()).get("pump_mode") != "On":
+                    raise RuntimeError("Pool/Spa can only be changed while the pump is On")
+                self._press(key, screens.VALVE_BUTTONS, value, screens.read_home)
+            elif key == "light_mode":
+                self._go(Screen.LIGHTS)
+                self._press(key, screens.LIGHT_BUTTONS, value, screens.read_lights)
+                self._go(Screen.HOME)
+            else:
+                raise ValueError(f"the Appium driver cannot set {key!r}")
+        except Exception:
+            self._reset()
+            raise
+
+    def close(self) -> None:
+        self._reset()
+
+    # -- session --------------------------------------------------------------
+
+    def _session(self) -> webdriver.Remote:
+        if self._driver is None:
+            options = UiAutomator2Options().load_capabilities(
+                {
+                    "platformName": "Android",
+                    "appium:automationName": "UiAutomator2",
+                    "appium:udid": self._s.adb_address,
+                    "appium:autoLaunch": False,  # we start the app ourselves, only if needed
+                    "appium:noReset": True,
+                    "appium:newCommandTimeout": 3600,
+                    "appium:uiautomator2ServerInstallTimeout": 120000,
+                    "appium:ignoreHiddenApiPolicyError": True,
+                }
+            )
+            log.info("opening Appium session to %s", self._s.adb_address)
+            self._driver = webdriver.Remote(self._s.appium_url, options=options)
+        return self._driver
+
+    def _reset(self) -> None:
+        driver, self._driver = self._driver, None
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
+                log.debug("error closing Appium session", exc_info=True)
+
+    # -- screen handling ------------------------------------------------------
+
+    def _snapshot(self) -> tuple[str, bytes]:
+        d = self._session()
+        return d.page_source, d.get_screenshot_as_png()
+
+    def _tap(self, desc: str) -> None:
+        self._session().find_element(AppiumBy.ACCESSIBILITY_ID, desc).click()
+
+    def _read_home(self) -> dict[str, str]:
+        self._go(Screen.HOME)
+        return screens.read_home(*self._snapshot())
+
+    def _go(self, target: Screen) -> None:
+        """Navigate to `target` (HOME or LIGHTS), opening the device if needed."""
+        d = self._session()
+        deadline = time.monotonic() + self._screen_timeout
+        while time.monotonic() < deadline:
+            source = d.page_source
+            here = screens.identify(source)
+            if here is target:
+                return
+            if here is Screen.HOME and target is Screen.LIGHTS:
+                self._tap(screens.NAV_LIGHTS)
+            elif here is Screen.LIGHTS and target is Screen.HOME:
+                self._tap(screens.NAV_HOME)
+            elif here is Screen.DEVICE_LIST:
+                log.info("opening %r (this takes the chlorinator's connection)", self._s.device_name)
+                d.find_element(
+                    AppiumBy.XPATH, f"//android.widget.TextView[starts-with(@text,'{self._s.device_name}')]"
+                ).click()
+                # Connecting takes a few seconds. Wait it out: tapping again
+                # would restart the connection.
+                while screens.identify(d.page_source) is Screen.DEVICE_LIST:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("the app did not leave the device list after tapping the device")
+                    time.sleep(self._settle)
+            elif here is Screen.MODAL:
+                d.find_element(AppiumBy.XPATH, "//android.widget.Button[@text='CLOSE']").click()
+            elif screens.current_package(source) != APP_PACKAGE:
+                log.info("app is not in the foreground; starting it")
+                d.activate_app(APP_PACKAGE)
+            else:
+                log.info("unrecognised screen; going back")
+                d.back()
+            time.sleep(self._settle)
+        raise TimeoutError(f"did not reach {target.value} within {self._screen_timeout:.0f}s")
+
+    def _press(
+        self,
+        key: str,
+        buttons: dict[str, str],
+        value: str,
+        read: Callable[[str, bytes], dict[str, str]],
+    ) -> None:
+        """Tap the button for `value` unless it is already shown as selected."""
+        if read(*self._snapshot()).get(key) == value:
+            log.info("%s is already %s; nothing to tap", key, value)
+            return
+        self._tap(buttons[value])
+        time.sleep(self._settle)

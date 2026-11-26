@@ -29,10 +29,11 @@ class FakeDriver:
         self._latency = latency
         self._state = {
             "pump_mode": "Auto",
-            "pump_speed": "Low",
-            "ph": "7.4",
-            "orp": "710",
-            "cell_output": "40",
+            "pool_spa": "Spa",
+            "light_mode": "Off",
+            "unit_status": "Standby",
+            "orp": "654",
+            "ph": "7.5",
         }
 
     def read_state(self) -> dict[str, str]:
@@ -51,8 +52,7 @@ def make_driver(settings) -> HaloDriver:
     if settings.driver == "fake":
         return FakeDriver(latency=1.0)
     if settings.driver == "appium":
-        raise NotImplementedError(
-            "The Appium driver is not written yet: first inventory the app's "
-            "screens with Appium Inspector (see README)."
-        )
+        from .appium_driver import AppiumDriver  # needs the "appium" extra
+
+        return AppiumDriver(settings)
     raise ValueError(f"unknown DRIVER: {settings.driver!r}")

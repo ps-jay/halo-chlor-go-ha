@@ -72,6 +72,16 @@ class Controller:
         await publish(state)
 
     async def _command(self, key: str, value: str, publish: Publish) -> None:
+        for need_key, need_value in BY_KEY[key].requires:
+            actual_need = self.last_state.get(need_key)
+            if actual_need != need_value:
+                # Refuse rather than guess. Still publish the truth below.
+                log.warning(
+                    "refusing %s=%s: needs %s=%s but the app reports %r",
+                    key, value, need_key, need_value, actual_need,
+                )
+                await self._poll(publish)
+                return
         log.info("applying %s=%s", key, value)
         try:
             await asyncio.to_thread(self._call_driver, self._driver.apply, key, value)

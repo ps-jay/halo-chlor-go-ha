@@ -1,0 +1,43 @@
+"""Shared test helpers: the captured screens, and screenshots drawn from them."""
+
+import io
+import pathlib
+
+from PIL import Image, ImageDraw
+
+from halo_mqtt import screens
+
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+
+
+def source(name: str) -> str:
+    return (FIXTURES / f"{name}.xml").read_text(encoding="utf-8")
+
+
+def screenshot(groups: list[tuple[str, dict[str, str], str | None]]) -> bytes:
+    """Draw buttons the way the app does: the selected one dark with an orange
+    icon, the others silver (colours measured on real screenshots).
+
+    `groups` is a list of (xml fixture name, {value: content-desc}, selected value).
+    """
+    image = Image.new("RGB", (1920, 1080), (35, 38, 42))
+    draw = ImageDraw.Draw(image)
+    for fixture, descs, chosen in groups:
+        for value, (x0, y0, x1, y1) in screens.button_boxes(source(fixture), descs).items():
+            if value == chosen:
+                draw.rectangle((x0, y0, x1, y1), fill=(65, 60, 60))
+                cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+                draw.rectangle((cx - 20, cy - 20, cx + 20, cy + 20), fill=(255, 176, 32))
+            else:
+                draw.rectangle((x0, y0, x1, y1), fill=(170, 170, 170))
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def home_png(pump=None, valve=None) -> bytes:
+    return screenshot([("home", screens.PUMP_BUTTONS, pump), ("home", screens.VALVE_BUTTONS, valve)])
+
+
+def lights_png(light=None) -> bytes:
+    return screenshot([("lights", screens.LIGHT_BUTTONS, light)])

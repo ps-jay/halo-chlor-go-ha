@@ -28,3 +28,8 @@ def test_custom_prefixes_are_respected():
     s = Settings(topic_prefix="pool", discovery_prefix="ha")
     assert discovery_topic(s, BY_KEY["ph"]) == "ha/sensor/halo_ph/config"
     assert discovery_payload(s, BY_KEY["ph"])["state_topic"] == "pool/ph/state"
+
+
+def test_no_entity_state_topic_shadows_the_availability_topic():
+    # halo/<key>/state must never be confused with halo/status (availability).
+    assert "status" not in BY_KEY

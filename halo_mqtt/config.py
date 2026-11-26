@@ -23,6 +23,7 @@ class Settings:
     driver: str = "fake"  # "fake" or "appium"
     appium_url: str = "http://localhost:4723"
     adb_address: str | None = None  # e.g. "192.168.1.50:5555"
+    device_name: str = "Halo Chlor"  # the row to open on the app's device list
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -37,4 +38,5 @@ class Settings:
             driver=_env("DRIVER", "fake"),
             appium_url=_env("APPIUM_URL", "http://localhost:4723"),
             adb_address=_env("ADB_ADDRESS"),
+            device_name=_env("HALO_DEVICE_NAME", "Halo Chlor"),
         )

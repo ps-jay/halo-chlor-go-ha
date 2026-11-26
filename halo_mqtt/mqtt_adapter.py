@@ -45,6 +45,10 @@ def discovery_payload(settings: Settings, entity: Entity) -> dict:
         payload["options"] = list(entity.options)
     if entity.unit:
         payload["unit_of_measurement"] = entity.unit
+    if entity.device_class:
+        payload["device_class"] = entity.device_class
+    if entity.state_class:
+        payload["state_class"] = entity.state_class
     return payload
 
 
