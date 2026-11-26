@@ -86,5 +86,5 @@ safeguards as the real protection.
 
 ## Licence
 
-Not yet chosen. Written from scratch; not derived from the GPL-3.0
-Halo_Chlor_GO_Data_Extractor.
+[The Unlicense](LICENSE): public domain. Written from scratch; not derived from
+the GPL-3.0 Halo_Chlor_GO_Data_Extractor.
