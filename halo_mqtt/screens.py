@@ -41,6 +41,12 @@ LIGHT_BUTTONS = {
     "Auto": "Auto Button. Tap to change light of this zone to auto",
     "On": "On Button. Tap to change light of this zone to on",
 }
+# The display the readers were calibrated on: the app's own portrait window, so
+# nothing is letterboxed. The density matters as much as the size: it sets how
+# big the app lays itself out, and every pixel measurement here depends on it.
+CALIBRATED_SIZE = "560x1080"
+CALIBRATED_DENSITY = 240
+
 COLOUR_BUTTON = "Light Colour Button. Tap to change light colour of this zone"
 
 # The light colours that can be chosen from the colour menu. (The menu also has

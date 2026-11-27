@@ -128,7 +128,29 @@ class AppiumDriver:
             )
             log.info("opening Appium session to %s", self._s.adb_address)
             self._driver = webdriver.Remote(self._s.appium_url, options=options)
+            self._check_display(self._driver)
         return self._driver
+
+    def _check_display(self, driver) -> None:
+        """Warn if the display is not the one the readers were calibrated on.
+
+        A different size or density changes how the app lays itself out, and the
+        pixel measurements (selected buttons, colour fills, the colour swatch tap
+        point) would be wrong. This only warns: it never changes the device.
+        """
+        try:
+            info = driver.execute_script("mobile: deviceInfo", {})
+            actual = (info.get("realDisplaySize"), info.get("displayDensity"))
+        except Exception:
+            log.debug("could not read the display size and density", exc_info=True)
+            return
+        if actual != (screens.CALIBRATED_SIZE, screens.CALIBRATED_DENSITY):
+            log.warning(
+                "display is %s at %s dpi, but this driver is calibrated for %s at %s dpi; readings may be "
+                "wrong. Fix: adb -s %s shell wm size %s && adb -s %s shell wm density %s",
+                actual[0], actual[1], screens.CALIBRATED_SIZE, screens.CALIBRATED_DENSITY,
+                self._s.adb_address, screens.CALIBRATED_SIZE, self._s.adb_address, screens.CALIBRATED_DENSITY,
+            )
 
     def _reset(self) -> None:
         driver, self._driver = self._driver, None

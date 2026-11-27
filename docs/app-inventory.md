@@ -34,7 +34,7 @@ Raw page-source XML and screenshots are kept locally in `inventory-raw/`
 | Appium 3 + UiAutomator2 driver 10.4 (server 11.6.1) works on Android 16 (LineageOS 23.2) on a Pi 4, over network ADB. | The early "does Appium work on Android 16" risk is retired. |
 | First session on a fresh device takes ~1 min (installs the UiAutomator2 server APKs on the Pi). Later sessions are faster. | Keep one long-lived session; don't create one per poll. |
 | Appium needs a JDK (APK signing) and `ANDROID_HOME` pointing at an SDK that contains `platform-tools/adb`. | Include both in the Docker image. |
-| App is portrait-only; the Pi's display is 1920x1080, so it is letterboxed into x 680-1240. | Never use fixed coordinates. Select by text or `content-desc`. |
+| App is portrait-only. Its window is **560x1080 px at 240 dpi** (373x720 dp). The captures here were taken with it letterboxed in a 1920x1080 display (x 680-1240); the Pi's display is now set to 560x1080 at 240 dpi so nothing is letterboxed (see docs/appium-setup.md). | Never use fixed coordinates. Select by text or `content-desc`. Keep the density at 240: it sets the app's layout, and the pixel measurements depend on it. |
 | Opening a device makes the app take the chlorinator's single connection (~5 s). **Disconnect** releases it. | The driver should disconnect when idle if the phone app needs access. |
 
 ## The main problem: selected state is visual only

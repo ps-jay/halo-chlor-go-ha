@@ -379,3 +379,37 @@ def test_choosing_a_colour_while_the_lights_are_off_turns_them_on():
     assert session.light == "On"
     state = driver.read_state()
     assert state["light_mode"] == "On" and state["light_colour"] == "Blue"  # the read-back shows the side effect
+
+
+class InfoSession:
+    def __init__(self, info=None, error=None):
+        self._info, self._error = info, error
+
+    def execute_script(self, name, args):
+        assert name == "mobile: deviceInfo"
+        if self._error:
+            raise self._error
+        return self._info
+
+
+def test_no_warning_when_the_display_is_the_calibrated_one(caplog):
+    driver = make(FakeSession())
+    driver._check_display(InfoSession({"realDisplaySize": "560x1080", "displayDensity": 240}))
+    assert "calibrated" not in caplog.text
+
+
+def test_wrong_density_after_a_reboot_is_warned_about_with_the_fix(caplog):
+    # What actually happened: the size was right but Android reset the density to 160.
+    driver = make(FakeSession())
+    driver._check_display(InfoSession({"realDisplaySize": "560x1080", "displayDensity": 160}))
+    assert "calibrated for 560x1080 at 240 dpi" in caplog.text
+    assert "wm density 240" in caplog.text and "10.0.0.2:5555" in caplog.text
+
+
+def test_wrong_size_is_warned_about(caplog):
+    make(FakeSession())._check_display(InfoSession({"realDisplaySize": "1920x1080", "displayDensity": 240}))
+    assert "1920x1080" in caplog.text
+
+
+def test_display_check_never_breaks_a_session(caplog):
+    make(FakeSession())._check_display(InfoSession(error=RuntimeError("not supported")))  # must not raise
