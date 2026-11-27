@@ -153,9 +153,33 @@ current:
 | 4 | Rainbow, Ocean, Disco |
 
 Buttons: `SYNC CURRENT COLOUR` and `CLOSE` (both `android.widget.Button`).
-Observed (not pressed): opening the menu and pressing **CLOSE** changes nothing.
-Not opened: any swatch, Custom Colour/Pattern, and `SYNC CURRENT COLOUR` (it
-looks like it acts on the lights, so treat it as an action, not a read).
+Pressing **CLOSE** changes nothing.
+
+Live results (lights On, 15 s between changes):
+
+- **Tapping the text label does nothing.** The menu stays open and the colour
+  does not change.
+- **Tapping the swatch image above the label works.** The swatch is not in the
+  accessibility tree, so the tap point is derived from the label's bounds (about
+  40 px above its top edge, in its horizontal centre). Select by label text to
+  find it; never use fixed screen coordinates.
+- **The menu closes itself** after a swatch is tapped. No confirmation dialog.
+- **The Colour button's fill follows the choice**, exactly:
+
+| Colour | Colour button fill (RGB) |
+|---|---|
+| Blue | 0, 0, 255 |
+| Magenta | 255, 0, 255 |
+| Red | 255, 0, 0 |
+| Orange | 255, 165, 0 |
+| Green | 144, 238, 144 (light green) |
+| Aqua | 0, 255, 255 |
+
+Each change took about 7 s (open menu, tap, close/verify). The lights were On
+for the test, then set back to Auto. Not tried: White, Custom Colour, Custom
+Pattern, Rainbow, Ocean, Disco, `SYNC CURRENT COLOUR`, and whether a colour can
+be chosen while the lights are Off or Auto. It is not confirmed that the
+physical lights changed colour; only the app's display was checked.
 
 ### Settings menu
 
@@ -206,10 +230,9 @@ that change what the chlorinator is doing.
 ## Not yet inventoried
 
 - Any confirmation dialog after pressing a Home or Lights button.
-- What a colour swatch tap does: whether it applies immediately or needs
-  confirming, and whether the lights must be On first. Custom Colour and Custom
-  Pattern sub-screens. What the Colour button's fill shows for the animated
-  options (Rainbow, Ocean, Disco).
+- Whether a colour can be chosen while the lights are Off or Auto. Custom
+  Colour and Custom Pattern sub-screens. What the Colour button's fill shows for
+  White and the animated options (Rainbow, Ocean, Disco).
 - Out of scope, left alone on purpose: `Firmware Update`, `Push Notifications`,
   `User`, `Date & Time`, and the `Sanitise` and `Acid Dosing Off` sub-screens.
 - Home while the cell is actually chlorinating: the status text, whether the
@@ -248,5 +271,7 @@ app back afterwards:
 | Pump Auto | pump Off -> Auto, status OFF -> Standby |
 | Pump On, wait, Low speed, then Auto | On -> status Sanitising, speed High; Low -> status `Low Speed No Chlorinating`, speed Low; Auto -> Standby. All read back correctly. |
 
+| Lights On, then colours Blue/Magenta/Red/Orange/Green/Aqua, then Auto | All read back correctly (see the colour menu section) |
+
 Not yet pressed live: Pool/Spa (it moves the actuated valves), pump Off, pump
-speed Medium/High, light On/Off.
+speed Medium/High, light Off.
