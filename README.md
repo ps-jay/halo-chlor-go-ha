@@ -8,16 +8,14 @@ There is no public API for the Halo, and firmware 2.4+ needs a cloud
 challenge/response before local Bluetooth is allowed, so direct-BLE projects stop
 at firmware 2.3. Driving the app is the only route on newer firmware.
 
-**Status: working read-only against a real unit; control not yet tried live.**
-The Appium driver reads the Home and Lights screens of the Halo Chlor GO app on
-a Raspberry Pi 4 (LineageOS 23.2, Android 16). Pressing buttons is implemented
-and tested against recorded screens, but has **not** yet been run on the real
-chlorinator.
+**Status: reading and pressing work on a real unit.** The Appium driver reads
+and presses the Home and Lights screens of the Halo Chlor GO app on a Raspberry
+Pi 4 (LineageOS 23.2, Android 16).
 
 Entities (see `halo_mqtt/entities.py`): `pump_mode` (Off/Auto/On), `pool_spa`
 (Pool/Spa, only while the pump is On), `light_mode` (Off/Auto/On), and read-only
-`unit_status`, `orp`, `ph`. Pump speed is not done: its buttons only appear when
-the pump is On and haven't been inventoried. Settings screens are out of scope.
+`unit_status`, `orp`, `ph`. Pump speed (Low/Medium/High) exists only while the
+pump is On. Settings screens are out of scope.
 
 What has been checked:
 
@@ -28,12 +26,17 @@ What has been checked:
   reports the right pump mode, valve position, light state, ORP, pH and status
   (confirmed against the owner's known state). A full read takes about 6-7 s
   once the session is warm; the first takes about 25-30 s.
+- **Live presses:** Lights Auto, pump Auto, and pump On -> Low speed -> Auto,
+  each confirmed by reading the app back (see the press log in
+  docs/app-inventory.md). Not yet pressed live: Pool/Spa (moves the valves),
+  pump Off, pump speed Medium/High, light On/Off.
 - **Live, end to end, read-only:** the service with the real driver published all
   six entities and their discovery configs to a local pure-Python broker (amqtt).
 - The MQTT adapter with the fake driver: command round trip with read-back,
   reconnect with backoff, last-will, ignoring retained commands.
-- **Not yet checked:** any button press on the real chlorinator; Mosquitto
-  itself; the entities appearing in a real Home Assistant.
+- **Not yet checked:** Mosquitto itself; the entities appearing in a real Home
+  Assistant; the service sending a command end to end through MQTT to the real
+  unit (the live presses used the controller directly).
 
 See [docs/app-inventory.md](docs/app-inventory.md) for what the app exposes and
 [docs/appium-setup.md](docs/appium-setup.md) for the Appium environment.
@@ -102,8 +105,9 @@ it, so the phone app can't connect.
 1. ~~Android on a Pi 4 with the app installed and paired.~~ Done.
 2. ~~Inventory the Home and Lights screens.~~ Done (docs/app-inventory.md).
 3. ~~Appium driver, read path.~~ Done, checked live.
-4. Press buttons on the real unit: lights first (lowest stakes), then pump mode.
-5. Inventory and add pump speed (needs the pump set to On).
+4. ~~Press buttons on the real unit.~~ Lights, pump Auto/On and Low speed done;
+   Pool/Spa, pump Off and the remaining values not yet.
+5. ~~Inventory and add pump speed.~~ Done.
 6. Verify against Mosquitto and a real Home Assistant.
 7. Containerise for the Synology (Appium server + service) and give the Pi a
    DHCP reservation.

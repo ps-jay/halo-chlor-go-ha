@@ -43,6 +43,13 @@ class FakeDriver:
     def apply(self, key: str, value: str) -> None:
         time.sleep(self._latency)
         self._state[key] = value
+        if key == "pump_mode":
+            # Like the real app: speed buttons exist only while the pump is On,
+            # and it starts on High.
+            if value == "On":
+                self._state.setdefault("pump_speed", "High")
+            else:
+                self._state.pop("pump_speed", None)
 
     def close(self) -> None:
         pass

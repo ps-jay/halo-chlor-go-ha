@@ -19,8 +19,8 @@ Semantics confirmed by the owner:
   and pool/spa.
 - **Pool / Spa** is where the actuated valves point. It is only the user's to
   change when the pump is On.
-- **Pump speed buttons appear only when the pump is On.** Not yet inventoried
-  (needs the pump set to On).
+- **Pump speed buttons appear only when the pump is On.** Inventoried (see
+  Device Home). Pressing On starts the pump on **High**.
 
 Raw page-source XML and screenshots are kept locally in `inventory-raw/`
 (gitignored: they contain the device ID and pool details).
@@ -52,10 +52,11 @@ are **silver with a dark icon**. So read-back must either:
    average, orange label), or
 2. find another element or screen that states the mode in text. Not found yet.
 
-Measured on real screenshots: a selected button is 5-10% orange pixels with a
-dark fill (luminance ~66-70); an unselected one is exactly 0% orange with a
-silver fill (~155-170). `halo_mqtt/screens.py` uses "at least 2% orange" and
-returns nothing, rather than a guess, unless exactly one button qualifies. A
+Measured on real screenshots: a selected button is 2.6-12% orange pixels (the
+small speed buttons are at the low end) with a dark fill; an unselected one is
+exactly 0% orange with a silver fill. `halo_mqtt/screens.py` uses "at least 1%
+orange" and returns nothing, rather than a guess, unless exactly one button
+qualifies. A
 command is only "done" when this read-back agrees.
 
 The bottom navigation is the exception: the active tab's label has
@@ -86,7 +87,7 @@ chlorinator`), clock text `hh:mm AM`, a blue connection dot (no desc),
 
 | Reading | Where | Format |
 |---|---|---|
-| Status | `TextView`, large | `Standby` seen. Other values not yet observed. |
+| Status | `TextView`, large | Seen: `Standby` (pump Auto, outside the schedule), `OFF` (pump Off), `Sanitising` (pump On, High), `Low Speed No Chlorinating` (pump On, Low). Free text: don't assume a fixed set. |
 | ORP | `TextView` | `ORP was 654`. "was" appears to mean last measured, not live (in Standby). |
 | pH | `TextView` | `PH was 7.5` |
 
@@ -99,6 +100,18 @@ Controls (all `ViewGroup`, desc = action, selection visual only):
 | Pump/output | `Off Button. Tap to change to off` | Off |
 | Pump/output | `Auto Button. Tap to change to auto` | Auto |
 | Pump/output | `On Button. Tap to change to on` | On |
+
+Pump speed buttons, **on screen only while the pump is On** (same visual-only
+selection; the pump starts on High):
+
+| desc | Label |
+|---|---|
+| `Low Speed Button. Tap to change pump speed to low` | Low |
+| `Medium Speed Button. Tap to change pump speed to medium` | Medium |
+| `High Speed Button. Tap to change pump speed to high` | High |
+
+They are small (60x60 px), sitting above the Off/Auto/On row. The selected one
+shows 2.6% (Low) to 12% (High) orange pixels.
 
 Bottom nav: desc `Home`, desc `Lights`.
 
@@ -171,8 +184,6 @@ that change what the chlorinator is doing.
 
 ## Not yet inventoried
 
-- **Pump speed buttons** (appear when the pump is On): their `content-desc`s,
-  options, and whether the layout shifts.
 - Any confirmation dialog after pressing a Home or Lights button.
 - The Lights colour picker (out of scope for now).
 - Out of scope, left alone on purpose: `Firmware Update`, `Push Notifications`,
@@ -193,10 +204,24 @@ See `halo_mqtt/entities.py` and `halo_mqtt/screens.py`.
 |---|---|---|---|
 | `pump_mode` Off/Auto/On | Home buttons | pixels | tap the button; skipped if already selected |
 | `pool_spa` Pool/Spa | Home buttons | pixels | only while `pump_mode` is On (refused otherwise) |
+| `pump_speed` Low/Medium/High | Home speed buttons | pixels; absent unless the pump is On (published as unknown) | only while `pump_mode` is On |
 | `light_mode` Off/Auto/On | Lights buttons | pixels | go to Lights, tap, return to Home |
-| `unit_status` | Home large text (`Standby` seen) | text | no |
+| `unit_status` | Home large text | text | no |
 | `orp` (mV) | Home text `ORP [was] <n>` | text | no |
 | `ph` | Home text `PH [was] <n>` | text | no |
 
-Not implemented: pump speed (not inventoried), the Lights colour, and anything
-on Settings screens.
+Not implemented: the Lights colour, and anything on Settings screens.
+
+## Live press log
+
+Presses made on the real unit through the driver, each confirmed by reading the
+app back afterwards:
+
+| Press | Result |
+|---|---|
+| Lights Auto | light Off -> Auto |
+| Pump Auto | pump Off -> Auto, status OFF -> Standby |
+| Pump On, wait, Low speed, then Auto | On -> status Sanitising, speed High; Low -> status `Low Speed No Chlorinating`, speed Low; Auto -> Standby. All read back correctly. |
+
+Not yet pressed live: Pool/Spa (it moves the actuated valves), pump Off, pump
+speed Medium/High, light On/Off.

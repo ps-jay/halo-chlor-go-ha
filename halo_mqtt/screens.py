@@ -30,6 +30,12 @@ VALVE_BUTTONS = {
     "Pool": "Pool Mode Button. Tap to change to pool mode",
     "Spa": "Spa Mode Button. Tap to change to spa mode",
 }
+# Only on screen while the pump is On.
+SPEED_BUTTONS = {
+    "Low": "Low Speed Button. Tap to change pump speed to low",
+    "Medium": "Medium Speed Button. Tap to change pump speed to medium",
+    "High": "High Speed Button. Tap to change pump speed to high",
+}
 LIGHT_BUTTONS = {
     "Off": "Off Button. Tap to change light of this zone to off",
     "Auto": "Auto Button. Tap to change light of this zone to auto",
@@ -38,9 +44,10 @@ LIGHT_BUTTONS = {
 NAV_HOME = "Home"
 NAV_LIGHTS = "Lights"
 
-# Measured on real screenshots: selected buttons are 5-10% orange pixels,
-# unselected buttons exactly 0%. 2% sits well clear of both.
-ORANGE_MIN_FRACTION = 0.02
+# Measured on real screenshots: selected buttons are 2.6-12% orange pixels (the
+# small speed buttons are at the low end),
+# unselected buttons exactly 0%. 1% sits clear of both.
+ORANGE_MIN_FRACTION = 0.01
 
 _ORP = re.compile(r"^ORP(?: was)? (-?\d+)$")
 _PH = re.compile(r"^PH(?: was)? (\d+(?:\.\d+)?)$")
@@ -123,7 +130,7 @@ def selected(png: bytes, boxes: dict[str, Box]) -> str | None:
 
 
 def read_home(source: str, png: bytes) -> dict[str, str]:
-    """pump_mode, pool_spa, unit_status, orp and ph from the Home screen.
+    """pump_mode, pool_spa, pump_speed, unit_status, orp and ph from the Home screen.
 
     A value that can't be read is left out, not guessed.
     """
@@ -140,6 +147,9 @@ def read_home(source: str, png: bytes) -> dict[str, str]:
         state["pump_mode"] = pump
     if (valve := selected(png, button_boxes(source, VALVE_BUTTONS))) is not None:
         state["pool_spa"] = valve
+    # No speed buttons on screen (pump not On) means no speed to report.
+    if (speed := selected(png, button_boxes(source, SPEED_BUTTONS))) is not None:
+        state["pump_speed"] = speed
     return state
 
 

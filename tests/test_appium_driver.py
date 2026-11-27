@@ -21,16 +21,23 @@ class FakeSession:
     """Starts on a given screen; taps move between screens and change the
     selected buttons, like the real app."""
 
-    def __init__(self, screen="devices", pump="Auto", valve="Spa", light="Off"):
-        self.screen, self.pump, self.valve, self.light = screen, pump, valve, light
+    def __init__(self, screen="devices", pump="Auto", valve="Spa", light="Off", speed="High"):
+        self.screen, self.pump, self.valve, self.light, self.speed = screen, pump, valve, light, speed
         self.taps: list[str] = []
 
     @property
+    def _home_fixture(self):
+        return "home_on" if self.pump == "On" else "home"  # speed buttons only while On
+
+    @property
     def page_source(self):
-        return source(self.screen)
+        return source(self._home_fixture if self.screen == "home" else self.screen)
 
     def get_screenshot_as_png(self):
-        return lights_png(self.light) if self.screen == "lights" else home_png(self.pump, self.valve)
+        if self.screen == "lights":
+            return lights_png(self.light)
+        speed = self.speed if self.pump == "On" else None
+        return home_png(self.pump, self.valve, speed, fixture=self._home_fixture)
 
     def find_element(self, by, value):
         return FakeElement(self, value)
@@ -50,6 +57,9 @@ class FakeSession:
             for value, desc in screens.VALVE_BUTTONS.items():
                 if how == desc:
                     self.valve = value
+            for value, desc in screens.SPEED_BUTTONS.items():
+                if how == desc and self.pump == "On":
+                    self.speed = value
             for value, desc in screens.LIGHT_BUTTONS.items():
                 if how == desc and self.screen == "lights":
                     self.light = value
@@ -112,9 +122,36 @@ def test_pool_spa_allowed_when_pump_is_on():
     assert session.valve == "Pool"
 
 
+def test_pump_speed_taps_the_speed_button_while_on():
+    session = FakeSession(screen="home", pump="On", speed="High")
+    make(session).apply("pump_speed", "Low")
+    assert session.taps == [screens.SPEED_BUTTONS["Low"]]
+    assert session.speed == "Low"
+
+
+def test_pump_speed_already_selected_is_not_tapped():
+    session = FakeSession(screen="home", pump="On", speed="Low")
+    make(session).apply("pump_speed", "Low")
+    assert session.taps == []
+
+
+def test_pump_speed_refused_unless_pump_is_on():
+    session = FakeSession(screen="home", pump="Auto")
+    with pytest.raises(RuntimeError, match="pump is On"):
+        make(session).apply("pump_speed", "Low")
+    assert session.taps == []
+
+
+def test_read_state_includes_speed_only_while_on():
+    on = make(FakeSession(screen="home", pump="On", speed="Medium")).read_state()
+    assert on["pump_speed"] == "Medium"
+    auto = make(FakeSession(screen="home", pump="Auto")).read_state()
+    assert "pump_speed" not in auto
+
+
 def test_unknown_key_is_rejected():
     with pytest.raises(ValueError):
-        make(FakeSession(screen="home")).apply("pump_speed", "High")
+        make(FakeSession(screen="home")).apply("cell_output", "50")
 
 
 def test_closes_the_favourites_modal_before_continuing():

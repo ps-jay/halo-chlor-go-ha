@@ -143,3 +143,24 @@ async def test_command_runs_once_requirement_is_met():
     await _run_briefly(c, published, seconds=0.5)
     assert driver.applied == [("pump_mode", "On"), ("pool_spa", "Pool")]
     assert published[-1]["pool_spa"] == "Pool"
+
+
+async def test_pump_speed_refused_while_pump_is_auto():
+    driver = CountingDriver()
+    c = Controller(driver, poll_interval=60)
+    published = []
+    assert c.submit("pump_speed", "Low")
+    await _run_briefly(c, published)
+    assert driver.applied == []
+    assert "pump_speed" not in published[-1]
+
+
+async def test_pump_speed_follows_pump_on():
+    driver = CountingDriver()
+    c = Controller(driver, poll_interval=60)
+    published = []
+    assert c.submit("pump_mode", "On")
+    assert c.submit("pump_speed", "Low")
+    await _run_briefly(c, published, seconds=0.5)
+    assert driver.applied == [("pump_mode", "On"), ("pump_speed", "Low")]
+    assert published[-1]["pump_speed"] == "Low"

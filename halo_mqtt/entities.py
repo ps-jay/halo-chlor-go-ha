@@ -4,8 +4,7 @@ Taken from the app inventory (docs/app-inventory.md): the Home screen's
 Off/Auto/On pump control, Pool/Spa valve selection and ORP/pH/status readouts,
 and the Lights screen's Off/Auto/On.
 
-Pump speed is not here yet: its buttons only appear when the pump is On and
-have not been inventoried.
+Pump speed (Low/Medium/High) only has buttons while the pump is On.
 """
 
 from __future__ import annotations
@@ -36,6 +35,8 @@ ENTITIES: tuple[Entity, ...] = (
     Entity("pump_mode", "Pump mode", "select", options=("Off", "Auto", "On")),
     # Which way the actuated valves point. The user only controls it when the pump is On.
     Entity("pool_spa", "Pool/Spa", "select", options=("Pool", "Spa"), requires=(("pump_mode", "On"),)),
+    # The speed buttons only exist while the pump is On; the unit picks the speed itself otherwise.
+    Entity("pump_speed", "Pump speed", "select", options=("Low", "Medium", "High"), requires=(("pump_mode", "On"),)),
     Entity("light_mode", "Light mode", "select", options=("Off", "Auto", "On")),
     Entity("unit_status", "Status", "sensor"),
     # The app shows "ORP was 654" in Standby: the last measured value, not a live one.

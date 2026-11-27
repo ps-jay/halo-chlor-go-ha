@@ -45,3 +45,15 @@ def test_orp_without_was_prefix():
     src = source("home").replace("ORP was 654", "ORP 701").replace("PH was 7.5", "PH 7.2")
     state = screens.read_home(src, home_png(pump="Auto", valve="Spa"))
     assert state["orp"] == "701" and state["ph"] == "7.2"
+
+
+def test_speed_is_read_while_the_pump_is_on():
+    for speed in ("Low", "Medium", "High"):
+        state = screens.read_home(source("home_on"), home_png(pump="On", valve="Pool", speed=speed, fixture="home_on"))
+        assert state["pump_speed"] == speed and state["pump_mode"] == "On"
+    assert state["unit_status"] == "Sanitising"
+
+
+def test_no_speed_reported_when_the_pump_is_not_on():
+    # The speed buttons are not on screen at all, so there is nothing to read.
+    assert "pump_speed" not in screens.read_home(source("home"), home_png(pump="Auto", valve="Spa"))

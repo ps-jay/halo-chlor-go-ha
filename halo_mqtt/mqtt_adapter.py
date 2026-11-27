@@ -52,6 +52,16 @@ def discovery_payload(settings: Settings, entity: Entity) -> dict:
     return payload
 
 
+def state_messages(prefix: str, state: dict[str, str]) -> list[tuple[str, str]]:
+    """(topic, payload) for every entity.
+
+    A value the app did not give us (e.g. pump speed while the pump is Auto) is
+    published as "None", which Home Assistant shows as unknown, so a stale
+    retained value is never left behind.
+    """
+    return [(f"{prefix}/{e.key}/state", state.get(e.key, "None")) for e in ENTITIES]
+
+
 class MqttAdapter:
     def __init__(self, settings: Settings, controller: Controller) -> None:
         self._s = settings
@@ -90,8 +100,8 @@ class MqttAdapter:
             await client.subscribe(f"{prefix}/+/set", qos=1)
 
             async def publish_state(state: dict[str, str]) -> None:
-                for key, value in state.items():
-                    await client.publish(f"{prefix}/{key}/state", value, qos=1, retain=True)
+                for topic, payload in state_messages(prefix, state):
+                    await client.publish(topic, payload, qos=1, retain=True)
 
             async def listen() -> None:
                 async for message in client.messages:

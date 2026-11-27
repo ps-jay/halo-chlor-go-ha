@@ -35,8 +35,12 @@ def screenshot(groups: list[tuple[str, dict[str, str], str | None]]) -> bytes:
     return out.getvalue()
 
 
-def home_png(pump=None, valve=None) -> bytes:
-    return screenshot([("home", screens.PUMP_BUTTONS, pump), ("home", screens.VALVE_BUTTONS, valve)])
+def home_png(pump=None, valve=None, speed=None, fixture="home") -> bytes:
+    return screenshot([
+        (fixture, screens.PUMP_BUTTONS, pump),
+        (fixture, screens.VALVE_BUTTONS, valve),
+        (fixture, screens.SPEED_BUTTONS, speed),
+    ])
 
 
 def lights_png(light=None) -> bytes:

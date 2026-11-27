@@ -13,7 +13,7 @@ Design rules:
 * On any error the Appium session is dropped and rebuilt on the next call, and
   the error is raised for the Controller to log.
 
-Pump speed is not implemented: its buttons have not been inventoried.
+Pump speed and Pool/Spa are only pressed while the pump is On.
 """
 
 from __future__ import annotations
@@ -66,12 +66,13 @@ class AppiumDriver:
             if key == "pump_mode":
                 self._go(Screen.HOME)
                 self._press(key, screens.PUMP_BUTTONS, value, screens.read_home)
-            elif key == "pool_spa":
+            elif key in ("pool_spa", "pump_speed"):
                 self._go(Screen.HOME)
                 # The Controller checks this too; check against the screen as well.
                 if screens.read_home(*self._snapshot()).get("pump_mode") != "On":
-                    raise RuntimeError("Pool/Spa can only be changed while the pump is On")
-                self._press(key, screens.VALVE_BUTTONS, value, screens.read_home)
+                    raise RuntimeError(f"{key} can only be changed while the pump is On")
+                buttons = screens.VALVE_BUTTONS if key == "pool_spa" else screens.SPEED_BUTTONS
+                self._press(key, buttons, value, screens.read_home)
             elif key == "light_mode":
                 self._go(Screen.LIGHTS)
                 self._press(key, screens.LIGHT_BUTTONS, value, screens.read_lights)

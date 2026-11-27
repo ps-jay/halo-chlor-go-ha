@@ -1,6 +1,6 @@
 from halo_mqtt.config import Settings
 from halo_mqtt.entities import BY_KEY, ENTITIES
-from halo_mqtt.mqtt_adapter import discovery_payload, discovery_topic
+from halo_mqtt.mqtt_adapter import discovery_payload, discovery_topic, state_messages
 
 S = Settings()
 
@@ -33,3 +33,14 @@ def test_custom_prefixes_are_respected():
 def test_no_entity_state_topic_shadows_the_availability_topic():
     # halo/<key>/state must never be confused with halo/status (availability).
     assert "status" not in BY_KEY
+
+
+def test_pump_speed_options():
+    assert discovery_payload(S, BY_KEY["pump_speed"])["options"] == ["Low", "Medium", "High"]
+
+
+def test_unreadable_values_are_published_as_unknown_not_left_stale():
+    msgs = dict(state_messages("halo", {"pump_mode": "Auto", "ph": "7.5"}))
+    assert msgs["halo/pump_mode/state"] == "Auto"
+    assert msgs["halo/pump_speed/state"] == "None"  # no speed while Auto
+    assert len(msgs) == len(ENTITIES)
