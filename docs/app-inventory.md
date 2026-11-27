@@ -134,7 +134,28 @@ Zone heading `Pool And Spa` (more zones may exist on other installs).
 | Colour | `Light Colour Button. Tap to change light colour of this zone` |
 
 Selection is visual only (same as Home). The Colour button's own fill shows the
-current colour. The colour picker was not opened.
+current colour: it read exactly `(0, 255, 255)`, the same as the menu's **Aqua**
+swatch, and was unchanged after opening and closing the menu.
+
+#### Colour menu (tap the Colour button)
+
+Opens a modal titled `Choose color for Pool And Spa zone...` (the dialog's own
+spelling). `identify()` reports it as `MODAL` because it has a `CLOSE` button.
+Options are plain `TextView` labels (no `content-desc`); the swatches are
+unlabelled images next to them, and nothing in the dialog shows which colour is
+current:
+
+| Row | Options |
+|---|---|
+| 1 | Blue, Magenta, Red |
+| 2 | Orange, Green, Aqua |
+| 3 | White, Custom Colour (a colour picker, presumably), Custom Pattern |
+| 4 | Rainbow, Ocean, Disco |
+
+Buttons: `SYNC CURRENT COLOUR` and `CLOSE` (both `android.widget.Button`).
+Observed (not pressed): opening the menu and pressing **CLOSE** changes nothing.
+Not opened: any swatch, Custom Colour/Pattern, and `SYNC CURRENT COLOUR` (it
+looks like it acts on the lights, so treat it as an action, not a read).
 
 ### Settings menu
 
@@ -185,7 +206,10 @@ that change what the chlorinator is doing.
 ## Not yet inventoried
 
 - Any confirmation dialog after pressing a Home or Lights button.
-- The Lights colour picker (out of scope for now).
+- What a colour swatch tap does: whether it applies immediately or needs
+  confirming, and whether the lights must be On first. Custom Colour and Custom
+  Pattern sub-screens. What the Colour button's fill shows for the animated
+  options (Rainbow, Ocean, Disco).
 - Out of scope, left alone on purpose: `Firmware Update`, `Push Notifications`,
   `User`, `Date & Time`, and the `Sanitise` and `Acid Dosing Off` sub-screens.
 - Home while the cell is actually chlorinating: the status text, whether the
@@ -210,7 +234,8 @@ See `halo_mqtt/entities.py` and `halo_mqtt/screens.py`.
 | `orp` (mV) | Home text `ORP [was] <n>` | text | no |
 | `ph` | Home text `PH [was] <n>` | text | no |
 
-Not implemented: the Lights colour, and anything on Settings screens.
+Not implemented: the Lights colour (menu inventoried, see above), and anything
+on Settings screens.
 
 ## Live press log
 
