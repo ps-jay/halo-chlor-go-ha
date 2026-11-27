@@ -24,7 +24,7 @@ What has been checked:
   reader.
 - **Live, read-only:** the driver opens the device, reads Home and Lights, and
   reports the right pump mode, valve position, light state, ORP, pH and status
-  (confirmed against the owner's known state). A full read takes about 6-7 s
+  (confirmed against the owner's known state). A full read takes about 5 s
   once the session is warm; the first takes about 25-30 s.
 - **Live presses:** Lights Auto, pump Auto, and pump On -> Low speed -> Auto,
   each confirmed by reading the app back (see the press log in

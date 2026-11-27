@@ -73,7 +73,7 @@ class FakeSession:
 
 
 def make(session) -> AppiumDriver:
-    driver = AppiumDriver(Settings(adb_address="10.0.0.2:5555"), settle=0, screen_timeout=2)
+    driver = AppiumDriver(Settings(adb_address="10.0.0.2:5555"), settle=0, poll=0, screen_timeout=2)
     driver._driver = session  # skip creating a real Appium session
     return driver
 
@@ -206,8 +206,116 @@ class SlowConnectSession(FakeSession):
 
 def test_device_row_is_tapped_once_while_the_app_connects():
     session = SlowConnectSession(polls_to_connect=3, screen="devices")
-    driver = AppiumDriver(Settings(adb_address="10.0.0.2:5555"), settle=0, screen_timeout=5)
+    driver = AppiumDriver(Settings(adb_address="10.0.0.2:5555"), settle=0, poll=0, screen_timeout=5)
     driver._driver = session
     driver.read_state()
     row_taps = [t for t in session.taps if t.startswith("//android.widget.TextView")]
     assert len(row_taps) == 1
+
+
+def fast(session, **kw) -> AppiumDriver:
+    driver = AppiumDriver(Settings(adb_address="10.0.0.2:5555"), settle=0, poll=0, screen_timeout=5, **kw)
+    driver._driver = session
+    return driver
+
+
+class SlowTabSession(FakeSession):
+    """The tab switch takes a few polls: the old screen stays up for a while."""
+
+    def __init__(self, polls_to_switch, **kw):
+        super().__init__(**kw)
+        self._pending = None  # (target screen, polls left)
+        self._polls_to_switch = polls_to_switch
+
+    @property
+    def page_source(self):
+        if self._pending is not None:
+            target, left = self._pending
+            if left > 0:
+                self._pending = (target, left - 1)
+                return source(self._home_fixture if self.screen == "home" else self.screen)
+            self.screen, self._pending = target, None
+        return super().page_source
+
+    def click(self, how):
+        if how in (screens.NAV_LIGHTS, screens.NAV_HOME):
+            self.taps.append(how)
+            self._pending = ("lights" if how == screens.NAV_LIGHTS else "home", self._polls_to_switch)
+        else:
+            super().click(how)
+
+
+def test_slow_tab_switch_is_not_mistaken_for_a_missed_tap():
+    session = SlowTabSession(polls_to_switch=4, screen="home")
+    fast(session).read_state()
+    assert session.taps.count(screens.NAV_LIGHTS) == 1
+    assert session.taps.count(screens.NAV_HOME) == 1
+
+
+class FadingSession(FakeSession):
+    """The first screenshot of each screen is a frame mid-fade: no button looks selected."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.shots = 0
+
+    def get_screenshot_as_png(self):
+        self.shots += 1
+        if self.shots in (1, 3):  # first frame on Home, first frame on Lights
+            return screenshot_blank()
+        return super().get_screenshot_as_png()
+
+
+def screenshot_blank() -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (1920, 1080), (35, 38, 42)).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_a_frame_with_no_selection_is_read_again():
+    session = FadingSession(screen="home", pump="Auto", valve="Spa", light="Off")
+    state = fast(session).read_state()
+    assert state["pump_mode"] == "Auto" and state["pool_spa"] == "Spa" and state["light_mode"] == "Off"
+
+
+class LaggingSession(FakeSession):
+    """The app shows a pressed button as selected only after a few screenshots."""
+
+    def __init__(self, lag, **kw):
+        super().__init__(**kw)
+        self._lag, self._shots_since_tap, self._shown = lag, None, None
+
+    def click(self, how):
+        super().click(how)
+        if how in screens.PUMP_BUTTONS.values():
+            self._shots_since_tap = 0
+
+    def get_screenshot_as_png(self):
+        if self._shots_since_tap is not None and self._shots_since_tap < self._lag:
+            self._shots_since_tap += 1
+            real, self.pump = self.pump, self._shown or self.pump
+            try:
+                return super().get_screenshot_as_png()
+            finally:
+                self.pump = real
+        return super().get_screenshot_as_png()
+
+
+def test_press_waits_until_the_new_selection_shows():
+    session = LaggingSession(lag=2, screen="home", pump="Auto")
+    session._shown = "Auto"  # what the screen keeps showing until the lag is over
+    fast(session).apply("pump_mode", "Off")
+    assert session.pump == "Off"
+    assert session.taps == [screens.PUMP_BUTTONS["Off"]]  # tapped once, not repeatedly
+
+
+def test_press_that_never_shows_gives_up_quietly(caplog):
+    session = LaggingSession(lag=10**6, screen="home", pump="Auto")
+    session._shown = "Auto"
+    driver = fast(session, press_timeout=0.3)
+    driver.apply("pump_mode", "Off")  # no exception: the Controller's read-back reports the truth
+    assert "does not show it" in caplog.text
