@@ -97,6 +97,10 @@ class AppiumDriver:
                 self._go(Screen.LIGHTS)
                 self._press(key, screens.LIGHT_BUTTONS, value, screens.read_lights)
                 self._go(Screen.HOME)
+            elif key == "light_colour":
+                self._go(Screen.LIGHTS)
+                self._set_colour(value)
+                self._go(Screen.HOME)
             else:
                 raise ValueError(f"the Appium driver cannot set {key!r}")
         except Exception:
@@ -232,10 +236,36 @@ class AppiumDriver:
             log.info("%s is already %s; nothing to tap", key, value)
             return
         self._tap(buttons[value])
+        self._wait_selected(read, key, value)
+
+    def _wait_selected(self, read: Callable[[str, bytes], dict[str, str]], key: str, value: str) -> bool:
+        """Look until `key` shows as `value`, for up to `press_timeout`. Logs, never raises."""
         deadline = time.monotonic() + self._press_timeout
         while True:
             if read(*self._snapshot()).get(key) == value:
-                return
+                return True
             if time.monotonic() >= deadline:
                 log.warning("%s=%s was pressed but the app does not show it after %.0fs", key, value, self._press_timeout)
-                return
+                return False
+
+    def _set_colour(self, colour: str) -> None:
+        """Choose a light colour from the colour menu (Lights tab must be showing)."""
+        state = self._read_screen(screens.read_lights, _lights_expected)
+        if state.get("light_colour") == colour:
+            log.info("light_colour is already %s; nothing to tap", colour)
+            return
+        d = self._session()
+        deadline = time.monotonic() + self._screen_timeout
+        self._tap(screens.COLOUR_BUTTON)
+        while screens.identify(source := d.page_source) is not Screen.MODAL:  # wait for the menu
+            if time.monotonic() >= deadline:
+                raise TimeoutError("the colour menu did not open")
+            time.sleep(self._poll)
+        point = screens.swatch_point(source, colour)
+        if point is None:
+            raise ValueError(f"{colour!r} is not in the colour menu")
+        # The swatch is an unlabelled image: it is tapped just above its label.
+        d.execute_script("mobile: clickGesture", {"x": point[0], "y": point[1]})
+        self._wait_to_leave(Screen.MODAL, deadline)  # the menu closes itself once a colour is chosen
+        self._go(Screen.LIGHTS)  # closes the menu with CLOSE if it is somehow still open
+        self._wait_selected(screens.read_lights, "light_colour", colour)

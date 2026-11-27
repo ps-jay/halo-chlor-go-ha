@@ -57,3 +57,36 @@ def test_speed_is_read_while_the_pump_is_on():
 def test_no_speed_reported_when_the_pump_is_not_on():
     # The speed buttons are not on screen at all, so there is nothing to read.
     assert "pump_speed" not in screens.read_home(source("home"), home_png(pump="Auto", valve="Spa"))
+
+
+def test_every_light_colour_is_read_back():
+    for colour in screens.LIGHT_COLOURS:
+        state = screens.read_lights(source("lights"), lights_png("On", colour))
+        assert state == {"light_mode": "On", "light_colour": colour}
+
+
+def test_unknown_fill_is_left_out_not_guessed():
+    # A colour we don't know (e.g. a custom one) must not be reported as the nearest known colour.
+    from PIL import Image
+    import io
+    img = Image.open(io.BytesIO(lights_png("On", "Aqua")))
+    box = screens.button_boxes(source("lights"), {"c": screens.COLOUR_BUTTON})["c"]
+    img.paste((120, 0, 120), box)
+    out = io.BytesIO(); img.save(out, "PNG")
+    state = screens.read_lights(source("lights"), out.getvalue())
+    assert "light_colour" not in state and state["light_mode"] == "On"
+
+
+def test_the_colours_are_distinguishable():
+    # The closest pair of signatures must be far apart compared with the match tolerance.
+    names = list(screens._COLOUR_GRIDS)
+    gaps = [
+        sum(abs(a - b) for a, b in zip(screens._COLOUR_GRIDS[x], screens._COLOUR_GRIDS[y])) / 27
+        for i, x in enumerate(names) for y in names[i + 1:]
+    ]
+    assert min(gaps) > 2 * screens.COLOUR_TOLERANCE
+
+
+def test_swatch_point_is_above_the_label():
+    assert screens.swatch_point(source("colour_menu"), "Blue") == (825, 329 - screens.SWATCH_ABOVE_LABEL_PX)
+    assert screens.swatch_point(source("colour_menu"), "Purple") is None

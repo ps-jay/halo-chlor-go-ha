@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .screens import LIGHT_COLOURS
+
 
 @dataclass(frozen=True)
 class Entity:
@@ -38,6 +40,10 @@ ENTITIES: tuple[Entity, ...] = (
     # The speed buttons only exist while the pump is On; the unit picks the speed itself otherwise.
     Entity("pump_speed", "Pump speed", "select", options=("Low", "Medium", "High"), requires=(("pump_mode", "On"),)),
     Entity("light_mode", "Light mode", "select", options=("Off", "Auto", "On")),
+    # Choosing a colour while the lights are Off turns them On (reported by the owner), so
+    # light_mode may change too; the read-back after a command publishes both. Not yet
+    # tried while the lights are Auto.
+    Entity("light_colour", "Light colour", "select", options=LIGHT_COLOURS),
     Entity("unit_status", "Status", "sensor"),
     # The app shows "ORP was 654" in Standby: the last measured value, not a live one.
     Entity("orp", "ORP", "sensor", unit="mV", state_class="measurement"),

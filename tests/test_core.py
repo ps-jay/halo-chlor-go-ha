@@ -164,3 +164,14 @@ async def test_pump_speed_follows_pump_on():
     await _run_briefly(c, published, seconds=0.5)
     assert driver.applied == [("pump_mode", "On"), ("pump_speed", "Low")]
     assert published[-1]["pump_speed"] == "Low"
+
+
+async def test_light_colour_while_lights_are_off_is_applied_and_lights_come_on():
+    driver = CountingDriver()  # starts with light_mode=Off
+    c = Controller(driver, poll_interval=60)
+    published = []
+    assert c.submit("light_colour", "Rainbow")
+    await _run_briefly(c, published)
+    assert driver.applied == [("light_colour", "Rainbow")]
+    assert published[-1]["light_colour"] == "Rainbow"
+    assert published[-1]["light_mode"] == "On"  # the read-back shows the side effect

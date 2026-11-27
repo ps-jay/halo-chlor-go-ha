@@ -13,7 +13,8 @@ and presses the Home and Lights screens of the Halo Chlor GO app on a Raspberry
 Pi 4 (LineageOS 23.2, Android 16).
 
 Entities (see `halo_mqtt/entities.py`): `pump_mode` (Off/Auto/On), `pool_spa`
-(Pool/Spa, only while the pump is On), `light_mode` (Off/Auto/On), and read-only
+(Pool/Spa, only while the pump is On), `light_mode` (Off/Auto/On), `light_colour`
+(Blue, Magenta, Red, Orange, Green, Aqua, White, Rainbow, Ocean, Disco), and read-only
 `unit_status`, `orp`, `ph`. Pump speed (Low/Medium/High) exists only while the
 pump is On. Settings screens are out of scope.
 
@@ -26,12 +27,13 @@ What has been checked:
   reports the right pump mode, valve position, light state, ORP, pH and status
   (confirmed against the owner's known state). A full read takes about 5 s
   once the session is warm; the first takes about 25-30 s.
-- **Live presses:** Lights Auto, pump Auto, and pump On -> Low speed -> Auto,
-  each confirmed by reading the app back (see the press log in
-  docs/app-inventory.md). Not yet pressed live: Pool/Spa (moves the valves),
-  pump Off, pump speed Medium/High, light On/Off.
+- **Live presses:** lights On/Auto, all ten light colours, pump Auto, and pump On
+  -> Low speed -> Auto, each confirmed by reading the app back (see the press
+  log in docs/app-inventory.md). Not yet pressed live: Pool/Spa (moves the
+  valves), pump Off, pump speed Medium/High, light Off, or a colour while the
+  lights are Auto.
 - **Live, end to end, read-only:** the service with the real driver published all
-  six entities and their discovery configs to a local pure-Python broker (amqtt).
+  entities and their discovery configs to a local pure-Python broker (amqtt).
 - The MQTT adapter with the fake driver: command round trip with read-back,
   reconnect with backoff, last-will, ignoring retained commands.
 - **Not yet checked:** Mosquitto itself; the entities appearing in a real Home

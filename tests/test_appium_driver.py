@@ -21,8 +21,10 @@ class FakeSession:
     """Starts on a given screen; taps move between screens and change the
     selected buttons, like the real app."""
 
-    def __init__(self, screen="devices", pump="Auto", valve="Spa", light="Off", speed="High"):
+    def __init__(self, screen="devices", pump="Auto", valve="Spa", light="Off", speed="High", colour="Aqua"):
         self.screen, self.pump, self.valve, self.light, self.speed = screen, pump, valve, light, speed
+        self.colour = colour
+        self.gestures: list[tuple[int, int]] = []
         self.taps: list[str] = []
 
     @property
@@ -34,8 +36,8 @@ class FakeSession:
         return source(self._home_fixture if self.screen == "home" else self.screen)
 
     def get_screenshot_as_png(self):
-        if self.screen == "lights":
-            return lights_png(self.light)
+        if self.screen in ("lights", "colour_menu"):
+            return lights_png(self.light, self.colour)
         speed = self.speed if self.pump == "On" else None
         return home_png(self.pump, self.valve, speed, fixture=self._home_fixture)
 
@@ -50,6 +52,10 @@ class FakeSession:
             self.screen = "lights"
         elif how == screens.NAV_HOME:
             self.screen = "home"
+        elif how == screens.COLOUR_BUTTON:
+            self.screen = "colour_menu"
+        elif how == "//android.widget.Button[@text='CLOSE']" and self.screen == "colour_menu":
+            self.screen = "lights"
         else:
             for value, desc in screens.PUMP_BUTTONS.items():
                 if how == desc and self.screen == "home":
@@ -63,6 +69,21 @@ class FakeSession:
             for value, desc in screens.LIGHT_BUTTONS.items():
                 if how == desc and self.screen == "lights":
                     self.light = value
+
+    def execute_script(self, name, args):
+        """The real app's colour menu: a tap just above a label picks that colour
+        and the menu closes itself. Taps elsewhere (including on the label) do nothing."""
+        assert name == "mobile: clickGesture"
+        x, y = args["x"], args["y"]
+        self.gestures.append((x, y))
+        if self.screen != "colour_menu":
+            return
+        for colour in screens.LIGHT_COLOURS:
+            px, py = screens.swatch_point(source("colour_menu"), colour)
+            if abs(x - px) < 40 and abs(y - py) < 30:
+                self.colour, self.screen = colour, "lights"
+                if self.light == "Off":
+                    self.light = "On"  # reported by the owner: choosing a colour turns Off lights on
 
     def back(self):
         self.taps.append("<back>")
@@ -83,7 +104,7 @@ def test_read_state_opens_the_device_and_reads_both_tabs():
     state = make(session).read_state()
     assert state == {
         "orp": "654", "ph": "7.5", "unit_status": "Standby",
-        "pump_mode": "Auto", "pool_spa": "Spa", "light_mode": "Off",
+        "pump_mode": "Auto", "pool_spa": "Spa", "light_mode": "Off", "light_colour": "Aqua",
     }
     assert session.screen == "home"  # left on Home, ready for the next call
 
@@ -319,3 +340,42 @@ def test_press_that_never_shows_gives_up_quietly(caplog):
     driver = fast(session, press_timeout=0.3)
     driver.apply("pump_mode", "Off")  # no exception: the Controller's read-back reports the truth
     assert "does not show it" in caplog.text
+
+
+def test_every_colour_can_be_read():
+    for colour in screens.LIGHT_COLOURS:  # includes White and the animated ones
+        state = make(FakeSession(screen="home", light="On", colour=colour)).read_state()
+        assert state["light_colour"] == colour
+
+
+def test_every_colour_can_be_chosen_including_white_and_animated():
+    for colour in screens.LIGHT_COLOURS:
+        session = FakeSession(screen="home", light="On", colour="Aqua" if colour != "Aqua" else "Blue")
+        make(session).apply("light_colour", colour)
+        assert session.colour == colour, colour
+        assert session.screen == "home"  # back on Home afterwards
+
+
+def test_colour_is_chosen_by_tapping_above_the_label_not_on_it():
+    session = FakeSession(screen="lights", light="On", colour="Aqua")
+    make(session).apply("light_colour", "Blue")
+    label_x, label_y = 825, 329  # Blue's label: [765,329][885,358]
+    (x, y), = session.gestures
+    assert x == 825 and y < label_y  # just above the label's top edge
+    assert session.taps[0] == screens.COLOUR_BUTTON
+
+
+def test_colour_already_showing_is_not_tapped():
+    session = FakeSession(screen="lights", light="On", colour="Rainbow")
+    make(session).apply("light_colour", "Rainbow")
+    assert session.taps == [screens.NAV_HOME] and session.gestures == []
+
+
+def test_choosing_a_colour_while_the_lights_are_off_turns_them_on():
+    session = FakeSession(screen="home", light="Off", colour="Aqua")
+    driver = make(session)
+    driver.apply("light_colour", "Blue")
+    assert session.colour == "Blue"
+    assert session.light == "On"
+    state = driver.read_state()
+    assert state["light_mode"] == "On" and state["light_colour"] == "Blue"  # the read-back shows the side effect

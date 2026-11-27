@@ -44,3 +44,9 @@ def test_unreadable_values_are_published_as_unknown_not_left_stale():
     assert msgs["halo/pump_mode/state"] == "Auto"
     assert msgs["halo/pump_speed/state"] == "None"  # no speed while Auto
     assert len(msgs) == len(ENTITIES)
+
+
+def test_light_colour_offers_white_and_the_animated_options_like_any_other():
+    options = discovery_payload(S, BY_KEY["light_colour"])["options"]
+    assert {"White", "Rainbow", "Ocean", "Disco"} <= set(options)
+    assert "Custom Colour" not in options and "Custom Pattern" not in options

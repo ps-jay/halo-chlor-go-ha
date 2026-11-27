@@ -31,6 +31,7 @@ class FakeDriver:
             "pump_mode": "Auto",
             "pool_spa": "Spa",
             "light_mode": "Off",
+            "light_colour": "Aqua",
             "unit_status": "Standby",
             "orp": "654",
             "ph": "7.5",
@@ -43,6 +44,8 @@ class FakeDriver:
     def apply(self, key: str, value: str) -> None:
         time.sleep(self._latency)
         self._state[key] = value
+        if key == "light_colour" and self._state.get("light_mode") == "Off":
+            self._state["light_mode"] = "On"  # like the real app: choosing a colour turns the lights on
         if key == "pump_mode":
             # Like the real app: speed buttons exist only while the pump is On,
             # and it starts on High.

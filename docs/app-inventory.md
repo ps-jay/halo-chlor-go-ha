@@ -175,11 +175,20 @@ Live results (lights On, 15 s between changes):
 | Green | 144, 238, 144 (light green) |
 | Aqua | 0, 255, 255 |
 
-Each change took about 7 s (open menu, tap, close/verify). The lights were On
-for the test, then set back to Auto. Not tried: White, Custom Colour, Custom
-Pattern, Rainbow, Ocean, Disco, `SYNC CURRENT COLOUR`, and whether a colour can
-be chosen while the lights are Off or Auto. It is not confirmed that the
-physical lights changed colour; only the app's display was checked.
+White and the animated options also work the same way. Their fills are static
+images (three frames two seconds apart were identical): White is solid white,
+Rainbow a horizontal rainbow gradient, Ocean a blue gradient, Disco the glitter
+photo shown in the menu. The driver recognises all ten by the mean colour of a
+3x3 grid over the Colour button (`halo_mqtt/screens.py`); the two most alike
+(Blue and Ocean) differ by 38.8 per value, a match is accepted within 15, and a
+fill that matches none (e.g. a custom colour) is reported as unknown.
+
+**Choosing a colour while the lights are Off turns them On** (reported by the
+owner, not measured by the driver). Not yet tried while the lights are Auto.
+
+Each change takes about 7 s. Not tried: Custom Colour, Custom Pattern and
+`SYNC CURRENT COLOUR`. Only the app's display was checked; whether the physical
+lights changed colour was left to the owner.
 
 ### Settings menu
 
@@ -230,9 +239,8 @@ that change what the chlorinator is doing.
 ## Not yet inventoried
 
 - Any confirmation dialog after pressing a Home or Lights button.
-- Whether a colour can be chosen while the lights are Off or Auto. Custom
-  Colour and Custom Pattern sub-screens. What the Colour button's fill shows for
-  White and the animated options (Rainbow, Ocean, Disco).
+- Whether choosing a colour while the lights are **Auto** changes them to On
+  (while Off it does). Custom Colour and Custom Pattern sub-screens.
 - Out of scope, left alone on purpose: `Firmware Update`, `Push Notifications`,
   `User`, `Date & Time`, and the `Sanitise` and `Acid Dosing Off` sub-screens.
 - Home while the cell is actually chlorinating: the status text, whether the
@@ -253,12 +261,13 @@ See `halo_mqtt/entities.py` and `halo_mqtt/screens.py`.
 | `pool_spa` Pool/Spa | Home buttons | pixels | only while `pump_mode` is On (refused otherwise) |
 | `pump_speed` Low/Medium/High | Home speed buttons | pixels; absent unless the pump is On (published as unknown) | only while `pump_mode` is On |
 | `light_mode` Off/Auto/On | Lights buttons | pixels | go to Lights, tap, return to Home |
+| `light_colour` Blue, Magenta, Red, Orange, Green, Aqua, White, Rainbow, Ocean, Disco | Colour button's fill (3x3 grid of mean colours) | pixels; unknown if it matches none | open the colour menu, tap above the label; choosing one while Off turns the lights On |
 | `unit_status` | Home large text | text | no |
 | `orp` (mV) | Home text `ORP [was] <n>` | text | no |
 | `ph` | Home text `PH [was] <n>` | text | no |
 
-Not implemented: the Lights colour (menu inventoried, see above), and anything
-on Settings screens.
+Not implemented: Custom Colour / Custom Pattern / Sync, and anything on Settings
+screens.
 
 ## Live press log
 
@@ -272,6 +281,7 @@ app back afterwards:
 | Pump On, wait, Low speed, then Auto | On -> status Sanitising, speed High; Low -> status `Low Speed No Chlorinating`, speed Low; Auto -> Standby. All read back correctly. |
 
 | Lights On, then colours Blue/Magenta/Red/Orange/Green/Aqua, then Auto | All read back correctly (see the colour menu section) |
+| `light_colour` through the Controller: lights On, then all ten colours (incl. White, Rainbow, Ocean, Disco) 15 s apart, then Aqua, then Auto | Every command's read-back matched. About 12-16 s per colour including the read-back. |
 
 Not yet pressed live: Pool/Spa (it moves the actuated valves), pump Off, pump
 speed Medium/High, light Off.
