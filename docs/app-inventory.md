@@ -187,8 +187,9 @@ fill that matches none (e.g. a custom colour) is reported as unknown.
 owner, not measured by the driver). Not yet tried while the lights are Auto.
 
 Each change takes about 7 s. Not tried: Custom Colour, Custom Pattern and
-`SYNC CURRENT COLOUR`. Only the app's display was checked; whether the physical
-lights changed colour was left to the owner.
+`SYNC CURRENT COLOUR`. The driver only checks the app's display, but the owner
+confirmed by eye that the physical lights changed colour as commanded during the
+ten-colour live run, so the Colour button's fill is a trustworthy read-back.
 
 ### Settings menu
 
